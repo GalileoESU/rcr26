@@ -6,7 +6,7 @@
     <title>Scout Games Night - Host Dashboard</title>
     <!-- Tailwind CSS for clean styling -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- SheetJS for generating template spreadsheets in browser -->
+    <!-- SheetJS for reading spreadsheet files in-browser -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen font-sans">
@@ -33,21 +33,19 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
-        // Application State
+        // Application State (Cleaned of fake data)
         let state = {
-            view: 'login', // 'login' or 'dashboard'
-            currentTab: 'home', // home, teams, logs, leaderboard, setup
-            user: null,
+            view: 'login',
+            currentTab: 'home',
             activeGame: null,
-            gamesList: []
+            gamesList: [] // Empty inventory array ready for your uploaded files
         };
 
-        // Router / Path check for /host and GitHub Pages static hosting
+        // Router / Path check for /host
         function initRouter() {
             const path = window.location.pathname;
             const hash = window.location.hash;
 
-            // Catch any route containing 'host' or hash set to #host
             if (path.includes('host') || path.endsWith('/host') || hash === '#host') {
                 checkAuthSession();
             } else {
@@ -108,13 +106,10 @@
             });
         }
 
-        // --- FETCH DASHBOARD & GAME METRICS DATA ---
+        // --- FETCH REAL / CONNECTED DATA ---
         async function loadDashboardData() {
-            state.activeGame = { name: "Night Navigation Challenge v1", routes: 2 };
-            state.gamesList = [
-                { id: 'g1', name: 'Night Navigation Challenge v1', routes: 2, printedTeams: 12, setupDate: '2026-06-01', lastActive: '2026-06-05', startedTeams: 10 },
-                { id: 'g2', name: 'Camporee Pioneer Dash', routes: 3, printedTeams: 18, setupDate: '2026-05-12', lastActive: '2026-05-15', startedTeams: 15 }
-            ];
+            // Future hook: Fetch actual uploaded games from Firebase Firestore here.
+            // For now, it stays empty so you only see real data you upload or link.
             renderDashboard();
         }
 
@@ -158,7 +153,6 @@
             renderActiveTabContent();
         }
 
-        // Global Tab Switcher exposed to window
         window.switchTab = function(tabName) {
             state.currentTab = tabName;
             renderDashboard();
@@ -174,32 +168,33 @@
                         <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
                             <div>
                                 <h2 class="text-xl font-bold text-slate-800">Live Game Overview</h2>
-                                <p class="text-sm text-slate-500">Real-time telemetry of the ongoing Scout tracking session.</p>
+                                <p class="text-sm text-slate-500">Real-time telemetry of the active session.</p>
                             </div>
                             <div>
-                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
-                                    <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span> Active Game Running
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${state.activeGame ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+                                    <span class="w-2 h-2 mr-1.5 ${state.activeGame ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'} rounded-full"></span> 
+                                    ${state.activeGame ? 'Active Game Running' : 'No Active Game'}
                                 </span>
                             </div>
                         </div>
 
-                        <!-- Metrics Grid -->
+                        <!-- Metrics Grid (Reflecting Real State) -->
                         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                                 <p class="text-xs font-medium text-slate-400 uppercase">Routes Active</p>
-                                <p class="text-3xl font-bold text-slate-800 mt-1">2</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">${state.activeGame ? state.activeGame.routes : 0}</p>
                             </div>
                             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                                 <p class="text-xs font-medium text-slate-400 uppercase">Teams Printed</p>
-                                <p class="text-3xl font-bold text-slate-800 mt-1">12</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">0</p>
                             </div>
                             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                                 <p class="text-xs font-medium text-slate-400 uppercase">Teams Registered</p>
-                                <p class="text-3xl font-bold text-slate-800 mt-1">10</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">0</p>
                             </div>
                             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                                 <p class="text-xs font-medium text-slate-400 uppercase">Avg Course Completion</p>
-                                <p class="text-3xl font-bold text-emerald-600 mt-1">64%</p>
+                                <p class="text-3xl font-bold text-emerald-600 mt-1">0%</p>
                             </div>
                         </div>
                     </div>
@@ -208,17 +203,23 @@
                 container.innerHTML = `
                     <div class="space-y-6">
                         <!-- Active Game Banner -->
-                        <div class="bg-emerald-800 text-white p-6 rounded-xl shadow flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                        <div class="bg-slate-800 text-white p-6 rounded-xl shadow flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                             <div>
-                                <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Active Game Configuration</span>
-                                <h2 class="text-2xl font-bold mt-1">${state.activeGame ? state.activeGame.name : 'No Active Game'}</h2>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Game Configuration</span>
+                                <h2 class="text-2xl font-bold mt-1">${state.activeGame ? state.activeGame.name : 'No Active Game Selected'}</h2>
                             </div>
-                            <button id="downloadTemplateBtn" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2">
-                                <span>📥 Create New Game (Download Template)</span>
-                            </button>
+                            <div class="flex items-center gap-3">
+                                <label class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-4 py-2.5 rounded-lg shadow transition cursor-pointer flex items-center gap-2 text-sm">
+                                    <span>📂 Upload & Parse Spreadsheet</span>
+                                    <input type="file" id="excelUpload" accept=".xlsx, .xls" class="hidden">
+                                </label>
+                                <button id="downloadTemplateBtn" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-semibold px-4 py-2.5 rounded-lg shadow transition text-sm">
+                                    Download Template
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Games Archive Table -->
+                        <!-- Uploaded Games Inventory (Real Data Only) -->
                         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                             <div class="px-6 py-4 border-b border-slate-200">
                                 <h3 class="font-bold text-slate-800">Uploaded Games Inventory</h3>
@@ -236,20 +237,12 @@
                                             <th class="px-6 py-3 text-right">Action</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="divide-y divide-slate-200">
-                                        ${state.gamesList.map(g => `
-                                            <tr class="hover:bg-slate-50">
-                                                <td class="px-6 py-4 font-medium text-slate-900">${g.name}</td>
-                                                <td class="px-6 py-4">${g.routes}</td>
-                                                <td class="px-6 py-4">${g.printedTeams}</td>
-                                                <td class="px-6 py-4">${g.setupDate}</td>
-                                                <td class="px-6 py-4">${g.lastActive}</td>
-                                                <td class="px-6 py-4">${g.startedTeams}</td>
-                                                <td class="px-6 py-4 text-right">
-                                                    <button onclick="activateGame('${g.id}')" class="bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-medium px-3 py-1.5 rounded transition text-xs border border-slate-300">Activate</button>
-                                                </td>
+                                    <tbody class="divide-y divide-slate-200" id="gamesInventoryBody">
+                                        ${state.gamesList.length === 0 ? `
+                                            <tr>
+                                                <td colspan="7" class="px-6 py-8 text-center text-slate-400 italic">No games uploaded yet. Use the upload button above to add your spreadsheet.</td>
                                             </tr>
-                                        `).join('')}
+                                        ` : ''}
                                     </tbody>
                                 </table>
                             </div>
@@ -257,25 +250,67 @@
                     </div>
                 `;
 
-                // Wire up SheetJS Template Generator
-                document.getElementById('downloadTemplateBtn').addEventListener('click', () => {
-                    generateSpreadsheetTemplate();
+                // Wire up Template Download
+                document.getElementById('downloadTemplateBtn').addEventListener('click', generateSpreadsheetTemplate);
+
+                // Wire up Real File Uploader Parser using SheetJS
+                document.getElementById('excelUpload').addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        
+                        console.log("Parsed Spreadsheet Sheets:", workbook.SheetNames);
+                        
+                        // Parse GameInfo sheet if present
+                        let gameNameUploaded = file.name.replace(/\.[^/.]+$/, "");
+                        if (workbook.Sheets['GameInfo']) {
+                            const gameInfoSheet = XLSX.utils.sheet_to_json(workbook.Sheets['GameInfo'], { header: 1 });
+                            // Inspect cells to extract real name if structured
+                            gameInfoSheet.forEach(row => {
+                                if (row.includes('Game Name')) {
+                                    const idx = row.indexOf('Game Name');
+                                    if (row[idx + 2]) gameNameUploaded = row[idx + 2];
+                                }
+                            });
+                        }
+
+                        const routeCount = workbook.SheetNames.filter(name => name.toLowerCase().includes('route')).length || 2;
+
+                        // Add to real state inventory
+                        const newGame = {
+                            id: 'game_' + Date.now(),
+                            name: gameNameUploaded,
+                            routes: routeCount,
+                            printedTeams: 0,
+                            setupDate: new Date().toISOString().split('T')[0],
+                            lastActive: 'Never',
+                            startedTeams: 0
+                        };
+
+                        state.gamesList.push(newGame);
+                        state.activeGame = newGame;
+                        renderActiveTabContent();
+                        alert(`Successfully parsed and uploaded: ${newGame.name} with ${routeCount} route sheets!`);
+                    };
+                    reader.readAsArrayBuffer(file);
                 });
 
             } else {
                 container.innerHTML = `
                     <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
                         <h3 class="text-lg font-bold text-slate-700 capitalize">${state.currentTab} Module</h3>
-                        <p class="text-sm text-slate-400 mt-1">This module interface is initialized and ready for logging & game tracking data.</p>
+                        <p class="text-sm text-slate-400 mt-1">This module interface is waiting for connected backend logs.</p>
                     </div>
                 `;
             }
         }
 
-        // --- SPREADSHEET TEMPLATE GENERATOR USING SHEETJS ---
         function generateSpreadsheetTemplate() {
             const wb = XLSX.utils.book_new();
-
             const gameInfoData = [
                 ["", "", "", ""],
                 ["", "Game Name", "", "Input Name Here"],
@@ -290,42 +325,19 @@
                 ["", "", "", ""],
                 ["", "Penalty For Wrong Ans", "", 3]
             ];
-            const wsGameInfo = XLSX.utils.aoa_to_sheet(gameInfoData);
-            XLSX.utils.book_append_sheet(wb, wsGameInfo, "GameInfo");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(gameInfoData), "GameInfo");
 
-            const routeHeader = [
-                "Checkpoint No.", "MESSAGE", "DIRECT TO NEXT", "QUEST FOR NEXT", "ANS", "CLUE1", "CLUE2", "CLUE3", "W3W LOC", "WRONG MESSAGE"
-            ];
+            const routeHeader = ["Checkpoint No.", "MESSAGE", "DIRECT TO NEXT", "QUEST FOR NEXT", "ANS", "CLUE1", "CLUE2", "CLUE3", "W3W LOC", "WRONG MESSAGE"];
             const routeRows = [
-                ["START", "", "", "", "", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A"],
+                ["START", "", "", "", "", "N/A", "N/A", "N/A", "N/A", "N/A"],
                 [1, "", "", "", "", "", "", "", "", ""],
-                [2, "", "", "", "", "", "", "", "", ""],
-                [3, "", "", "", "", "", "", "", "", ""],
-                [4, "", "", "", "", "", "", "", "", ""],
-                [5, "", "", "", "", "", "", "", "", ""],
-                [6, "", "", "", "", "", "", "", "", ""],
-                [7, "", "", "", "", "", "", "", "", ""],
-                [8, "N/A", "N/A", "N/A", "", "", "", "", "", ""]
+                [2, "", "", "", "", "", "", "", "", ""]
             ];
+            const routeData = [["", "Route Name"], [], routeHeader, ...routeRows];
             
-            const route1Data = [
-                ["", "", "", "", "", "", "", "", "", "", ""],
-                ["", "Route Name", "", "", "", "", "", "", "", "", ""],
-                ["", "", "", "", "", "", "", "", "", "", ""],
-                routeHeader,
-                ...routeRows
-            ];
-            const wsRoute1 = XLSX.utils.aoa_to_sheet(route1Data);
-            XLSX.utils.book_append_sheet(wb, wsRoute1, "Route1");
-
-            const wsRoute2 = XLSX.utils.aoa_to_sheet(route1Data);
-            XLSX.utils.book_append_sheet(wb, wsRoute2, "Route2");
-
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(routeData), "Route1");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(routeData), "Route2");
             XLSX.writeFile(wb, "ScoutGamesTemplate.xlsx");
-        }
-
-        window.activateGame = function(gameId) {
-            alert(`Game ID ${gameId} activated successfully!`);
         }
 
         function renderUserRoot() {
@@ -333,13 +345,12 @@
                 <div class="flex items-center justify-center min-h-screen">
                     <div class="text-center">
                         <h2 class="text-xl font-bold text-slate-800">Scout Games Night Portal</h2>
-                        <p class="text-slate-600 mt-2">Please navigate to <a href="/host" class="text-emerald-600 underline font-semibold">/host</a> (or add <code class="bg-slate-200 px-1 py-0.5 rounded">#host</code> to the URL) for the Game Host Dashboard.</p>
+                        <p class="text-slate-600 mt-2">Please navigate to <a href="/host" class="text-emerald-600 underline font-semibold">/host</a> (or add <code class="bg-slate-200 px-1 py-0.5 rounded">#host</code> to the URL) for the Host Dashboard.</p>
                     </div>
                 </div>
             `;
         }
 
-        // Run router initialization on page load
         initRouter();
     </script>
 </body>
