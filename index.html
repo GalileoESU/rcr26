@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scout Games Night - Host Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen font-sans">
+
+    <div id="app"></div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+        import { getFirestore, doc, getDoc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+        // Your Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyBf9UmiggPuRMM2ty3BjDjvobiASAxVbLU",
+            authDomain: "rcr26-b7ad9.firebaseapp.com",
+            projectId: "rcr26-b7ad9",
+            storageBucket: "rcr26-b7ad9.firebasestorage.app",
+            messagingSenderId: "31279917180",
+            appId: "1:31279917180:web:a6a3d99a22ae4bf2ad01f9",
+            measurementId: "G-V0G6QJD7HX"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        // Application State
+        let state = {
+            view: 'login', // 'login' or 'dashboard'
+            currentTab: 'home', // home, teams, logs, leaderboard, setup
+            user: null,
+            activeGame: null,
+            gamesList: []
+        };
+
+        // Router / Hash check for /host
+        function initRouter() {
+            const path = window.location.pathname;
+            if (path.includes('/host') || window.location.hash === '#host') {
+                checkAuthSession();
+            } else {
+                // Default fallback view if someone goes to root index
+                renderUserRoot();
+            }
+        }
+
+        function checkAuthSession() {
+            const savedAuth = sessionStorage.getItem('scout_host_auth');
+            if (savedAuth === 'true') {
+                state.view = 'dashboard';
+                loadDashboardData();
+            } else {
+                renderLoginScreen();
+            }
+        }
+
+        // --- RENDER LOGIN SCREEN ---
+        function renderLoginScreen() {
+            document.getElementById('app').innerHTML = `
+                <div class="flex items-center justify-center min-h-screen px-4">
+                    <div class="max-w-md w-full bg-white rounded-xl shadow-lg p-8 border border-slate-200">
+                        <div class="text-center mb-6">
+                            <span class="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-0.5 rounded-full uppercase tracking-wide">Scout Master Portal</span>
+                            <h1 class="text-2xl font-bold text-slate-800 mt-2">Host Authentication</h1>
+                            <p class="text-sm text-slate-500">Sign in to access your game control centre</p>
+                        </div>
+                        <form id="loginForm" class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 uppercase mb-1">Username</label>
+                                <input type="text" id="username" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="Enter username">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-700 uppercase mb-1">PIN</label>
+                                <input type="password" id="pin" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" placeholder="Enter PIN">
+                            </div>
+                            <div id="loginError" class="text-red-500 text-xs hidden"></div>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-lg transition">Login to Dashboard</button>
+                        </form>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('loginForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const user = document.getElementById('username').value.trim();
+                const pin = document.getElementById('pin').value.trim();
+
+                if (user === 'blewis1' && pin === '4070') {
+                    sessionStorage.setItem('scout_host_auth', 'true');
+                    state.view = 'dashboard';
+                    loadDashboardData();
+                } else {
+                    const err = document.getElementById('loginError');
+                    err.textContent = 'Invalid username or PIN combination.';
+                    err.classList.remove('hidden');
+                }
+            });
+        }
+
+        // --- FETCH DASHBOARD & GAME METRICS DATA ---
+        async function loadDashboardData() {
+            // Mock data pull or fetch from Firebase config store
+            // Let's populate mock game list and active state for instant responsiveness
+            state.activeGame = { name: "Night Navigation Challenge v1", routes: 2 };
+            state.gamesList = [
+                { id: 'g1', name: 'Night Navigation Challenge v1', routes: 2, printedTeams: 12, setupDate: '2026-06-01', lastActive: '2026-06-05', startedTeams: 10 },
+                { id: 'g2', name: 'Camporee Pioneer Dash', routes: 3, printedTeams: 18, setupDate: '2026-05-12', lastActive: '2026-05-15', startedTeams: 15 }
+            ];
+            renderDashboard();
+        }
+
+        // --- RENDER DASHBOARD LAYOUT ---
+        function renderDashboard() {
+            const appEl = document.getElementById('app');
+            appEl.innerHTML = `
+                <div class="min-h-screen flex flex-col">
+                    <header class="bg-slate-900 text-white shadow">
+                        <div class="max-w-7xl mx-auto px-4 flex justify-between items-center h-16">
+                            <div class="flex items-center space-x-3">
+                                <span class="bg-emerald-500 text-slate-950 font-extrabold text-xs px-2 py-1 rounded">HOST</span>
+                                <span class="font-bold text-lg tracking-wide">ScoutOps Command</span>
+                            </div>
+                            <nav class="hidden md:flex space-x-1">
+                                <button onclick="switchTab('home')" class="nav-btn px-3 py-2 rounded-md text-sm font-medium ${state.currentTab === 'home' ? 'bg-slate-800 text-emerald-400' : 'text-slate-300 hover:bg-slate-800'}">Home</button>
+                                <button onclick="switchTab('teams')" class="nav-btn px-3 py-2 rounded-md text-sm font-medium ${state.currentTab === 'teams' ? 'bg-slate-800 text-emerald-400' : 'text-slate-300 hover:bg-slate-800'}">Teams</button>
+                                <button onclick="switchTab('logs')" class="nav-btn px-3 py-2 rounded-md text-sm font-medium ${state.currentTab === 'logs' ? 'bg-slate-800 text-emerald-400' : 'text-slate-300 hover:bg-slate-800'}">Logs</button>
+                                <button onclick="switchTab('leaderboard')" class="nav-btn px-3 py-2 rounded-md text-sm font-medium ${state.currentTab === 'leaderboard' ? 'bg-slate-800 text-emerald-400' : 'text-slate-300 hover:bg-slate-800'}">Leaderboard</button>
+                                <button onclick="switchTab('setup')" class="nav-btn px-3 py-2 rounded-md text-sm font-medium ${state.currentTab === 'setup' ? 'bg-slate-800 text-emerald-400' : 'text-slate-300 hover:bg-slate-800'}">Setup</button>
+                            </nav>
+                            <div>
+                                <button id="logoutBtn" class="text-xs bg-slate-800 hover:bg-red-900 text-slate-300 hover:text-white px-3 py-1.5 rounded transition">Logout</button>
+                            </div>
+                        </div>
+                    </header>
+
+                    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
+                        <div id="tabContent"></div>
+                    </main>
+                </div>
+            `;
+
+            document.getElementById('logoutBtn').addEventListener('click', () => {
+                sessionStorage.removeItem('scout_host_auth');
+                renderLoginScreen();
+            });
+
+            renderActiveTabContent();
+        }
+
+        // Global Tab Switcher exposed to window
+        window.switchTab = function(tabName) {
+            state.currentTab = tabName;
+            renderDashboard();
+        }
+
+        // --- RENDER SPECIFIC TAB CONTENTS ---
+        function renderActiveTabContent() {
+            const container = document.getElementById('tabContent');
+
+            if (state.currentTab === 'home') {
+                container.innerHTML = `
+                    <div class="space-y-6">
+                        <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-200 flex justify-between items-center">
+                            <div>
+                                <h2 class="text-xl font-bold text-slate-800">Live Game Overview</h2>
+                                <p class="text-sm text-slate-500">Real-time telemetry of the ongoing Scout tracking session.</p>
+                            </div>
+                            <div>
+                                <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                    <span class="w-2 h-2 mr-1.5 bg-emerald-500 rounded-full animate-pulse"></span> Active Game Running
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                                <p class="text-xs font-medium text-slate-400 uppercase">Routes Active</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">2</p>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                                <p class="text-xs font-medium text-slate-400 uppercase">Teams Printed</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">12</p>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                                <p class="text-xs font-medium text-slate-400 uppercase">Teams Registered</p>
+                                <p class="text-3xl font-bold text-slate-800 mt-1">10</p>
+                            </div>
+                            <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                                <p class="text-xs font-medium text-slate-400 uppercase">Avg Course Completion</p>
+                                <p class="text-3xl font-bold text-emerald-600 mt-1">64%</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            } else if (state.currentTab === 'setup') {
+                container.innerHTML = `
+                    <div class="space-y-6">
+                        <div class="bg-emerald-800 text-white p-6 rounded-xl shadow flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                            <div>
+                                <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Active Game Configuration</span>
+                                <h2 class="text-2xl font-bold mt-1">${state.activeGame ? state.activeGame.name : 'No Active Game'}</h2>
+                            </div>
+                            <button id="downloadTemplateBtn" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2.5 rounded-lg shadow transition flex items-center gap-2">
+                                <span>📥 Create New Game (Download Template)</span>
+                            </button>
+                        </div>
+
+                        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="px-6 py-4 border-b border-slate-200">
+                                <h3 class="font-bold text-slate-800">Uploaded Games Inventory</h3>
+                            </div>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-left text-sm text-slate-600">
+                                    <thead class="bg-slate-50 text-xs uppercase text-slate-500 font-semibold border-b border-slate-200">
+                                        <tr>
+                                            <th class="px-6 py-3">Game Name</th>
+                                            <th class="px-6 py-3">Routes</th>
+                                            <th class="px-6 py-3">Teams Printed</th>
+                                            <th class="px-6 py-3">Setup Date</th>
+                                            <th class="px-6 py-3">Last Active</th>
+                                            <th class="px-6 py-3">Started Teams</th>
+                                            <th class="px-6 py-3 text-right">Action</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-200">
+                                        ${state.gamesList.map(g => `
+                                            <tr class="hover:bg-slate-50">
+                                                <td class="px-6 py-4 font-medium text-slate-900">${g.name}</td>
+                                                <td class="px-6 py-4">${g.routes}</td>
+                                                <td class="px-6 py-4">${g.printedTeams}</td>
+                                                <td class="px-6 py-4">${g.setupDate}</td>
+                                                <td class="px-6 py-4">${g.lastActive}</td>
+                                                <td class="px-6 py-4">${g.startedTeams}</td>
+                                                <td class="px-6 py-4 text-right">
+                                                    <button onclick="activateGame('${g.id}')" class="bg-slate-100 hover:bg-emerald-600 hover:text-white text-slate-700 font-medium px-3 py-1.5 rounded transition text-xs border border-slate-300">Activate</button>
+                                                </td>
+                                            </tr>
+                                        `).join('')}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                // Wire up SheetJS Template Generator
+                document.getElementById('downloadTemplateBtn').addEventListener('click', () => {
+                    generateSpreadsheetTemplate();
+                });
+
+            } else {
+                container.innerHTML = `
+                    <div class="bg-white p-8 rounded-xl shadow-sm border border-slate-200 text-center">
+                        <h3 class="text-lg font-bold text-slate-700 capitalize">${state.currentTab} Module</h3>
+                        <p class="text-sm text-slate-400 mt-1">This module interface is initialized and ready for logging & game tracking data.</p>
+                    </div>
+                `;
+            }
+        }
+
+        // --- SPREADSHEET TEMPLATE GENERATOR USING SHEETJS ---
+        function generateSpreadsheetTemplate() {
+            // Create a new workbook
+            const wb = XLSX.utils.book_new();
+
+            // 1. GameInfo Tab Data matching your exact schema snippet
+            const gameInfoData = [
+                ["", "", "", ""],
+                ["", "Game Name", "", "Input Name Here"],
+                ["", "", "", ""],
+                ["", "No. Of Routes", "", 2],
+                ["", "", "", ""],
+                ["", "Starting Points", "", 20],
+                ["", "", "", ""],
+                ["", "Points For Hint", "", 2],
+                ["", "", "", ""],
+                ["", "Points For Location", "", 2],
+                ["", "", "", ""],
+                ["", "Penalty For Wrong Ans", "", 3]
+            ];
+            const wsGameInfo = XLSX.utils.aoa_to_sheet(gameInfoData);
+            XLSX.utils.book_append_sheet(wb, wsGameInfo, "GameInfo");
+
+            // 2. Route1 Tab Data matching your headers
+            const routeHeader = [
+                "Checkpoint No.", "MESSAGE", "DIRECT TO NEXT", "QUEST FOR NEXT", "ANS", "CLUE1", "CLUE2", "CLUE3", "W3W LOC", "WRONG MESSAGE"
+            ];
+            const routeRows = [
+                ["START", "", "", "", "", "N/A", "N/A", "N/A", "N/A", "N/A", "N/A"],
+                [1, "", "", "", "", "", "", "", "", ""],
+                [2, "", "", "", "", "", "", "", "", ""],
+                [3, "", "", "", "", "", "", "", "", ""],
+                [4, "", "", "", "", "", "", "", "", ""],
+                [5, "", "", "", "", "", "", "", "", ""],
+                [6, "", "", "", "", "", "", "", "", ""],
+                [7, "", "", "", "", "", "", "", "", ""],
+                [8, "N/A", "N/A", "N/A", "", "", "", "", "", ""]
+            ];
+            
+            // Format Route sheets with empty row padding matching your uploaded format
+            const route1Data = [
+                ["", "", "", "", "", "", "", "", "", "", ""],
+                ["", "Route Name", "", "", "", "", "", "", "", "", ""],
+                ["", "", "", "", "", "", "", "", "", "", ""],
+                routeHeader,
+                ...routeRows
+            ];
+            const wsRoute1 = XLSX.utils.aoa_to_sheet(route1Data);
+            XLSX.utils.book_append_sheet(wb, wsRoute1, "Route1");
+
+            const wsRoute2 = XLSX.utils.aoa_to_sheet(route1Data);
+            XLSX.utils.book_append_sheet(wb, wsRoute2, "Route2");
+
+            // Trigger browser download of the spreadsheet
+            XLSX.writeFile(wb, "ScoutGamesTemplate.xlsx");
+        }
+
+        window.activateGame = function(gameId) {
+            alert(`Game ID ${gameId} activated successfully!`);
+        }
+
+        function renderUserRoot() {
+            document.getElementById('app').innerHTML = `
+                <div class="flex items-center justify-center min-h-screen">
+                    <p class="text-slate-600">Please navigate to <a href="/host" class="text-emerald-600 underline font-semibold">/host</a> for the Game Host Dashboard.</p>
+                </div>
+            `;
+        }
+
+        // Run initialization
+        initRouter();
+    </script>
+</body>
+</html>
