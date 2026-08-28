@@ -4,13 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Scout Games Night - Host Dashboard</title>
+    <!-- Tailwind CSS for clean styling -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS for generating template spreadsheets in browser -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
 <body class="bg-slate-100 min-h-screen font-sans">
 
+    <!-- APP CONTAINER -->
     <div id="app"></div>
 
+    <!-- FIREBASE & APP LOGIC -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
         import { getFirestore, doc, getDoc, setDoc, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
@@ -38,13 +42,15 @@
             gamesList: []
         };
 
-        // Router / Hash check for /host
+        // Router / Path check for /host and GitHub Pages static hosting
         function initRouter() {
             const path = window.location.pathname;
-            if (path.includes('/host') || window.location.hash === '#host') {
+            const hash = window.location.hash;
+
+            // Catch any route containing 'host' or hash set to #host
+            if (path.includes('host') || path.endsWith('/host') || hash === '#host') {
                 checkAuthSession();
             } else {
-                // Default fallback view if someone goes to root index
                 renderUserRoot();
             }
         }
@@ -104,8 +110,6 @@
 
         // --- FETCH DASHBOARD & GAME METRICS DATA ---
         async function loadDashboardData() {
-            // Mock data pull or fetch from Firebase config store
-            // Let's populate mock game list and active state for instant responsiveness
             state.activeGame = { name: "Night Navigation Challenge v1", routes: 2 };
             state.gamesList = [
                 { id: 'g1', name: 'Night Navigation Challenge v1', routes: 2, printedTeams: 12, setupDate: '2026-06-01', lastActive: '2026-06-05', startedTeams: 10 },
@@ -119,6 +123,7 @@
             const appEl = document.getElementById('app');
             appEl.innerHTML = `
                 <div class="min-h-screen flex flex-col">
+                    <!-- Top Navigation Bar -->
                     <header class="bg-slate-900 text-white shadow">
                         <div class="max-w-7xl mx-auto px-4 flex justify-between items-center h-16">
                             <div class="flex items-center space-x-3">
@@ -138,6 +143,7 @@
                         </div>
                     </header>
 
+                    <!-- Main Dynamic Content Area -->
                     <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8">
                         <div id="tabContent"></div>
                     </main>
@@ -177,6 +183,7 @@
                             </div>
                         </div>
 
+                        <!-- Metrics Grid -->
                         <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
                                 <p class="text-xs font-medium text-slate-400 uppercase">Routes Active</p>
@@ -200,6 +207,7 @@
             } else if (state.currentTab === 'setup') {
                 container.innerHTML = `
                     <div class="space-y-6">
+                        <!-- Active Game Banner -->
                         <div class="bg-emerald-800 text-white p-6 rounded-xl shadow flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
                             <div>
                                 <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Active Game Configuration</span>
@@ -210,6 +218,7 @@
                             </button>
                         </div>
 
+                        <!-- Games Archive Table -->
                         <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                             <div class="px-6 py-4 border-b border-slate-200">
                                 <h3 class="font-bold text-slate-800">Uploaded Games Inventory</h3>
@@ -265,10 +274,8 @@
 
         // --- SPREADSHEET TEMPLATE GENERATOR USING SHEETJS ---
         function generateSpreadsheetTemplate() {
-            // Create a new workbook
             const wb = XLSX.utils.book_new();
 
-            // 1. GameInfo Tab Data matching your exact schema snippet
             const gameInfoData = [
                 ["", "", "", ""],
                 ["", "Game Name", "", "Input Name Here"],
@@ -286,7 +293,6 @@
             const wsGameInfo = XLSX.utils.aoa_to_sheet(gameInfoData);
             XLSX.utils.book_append_sheet(wb, wsGameInfo, "GameInfo");
 
-            // 2. Route1 Tab Data matching your headers
             const routeHeader = [
                 "Checkpoint No.", "MESSAGE", "DIRECT TO NEXT", "QUEST FOR NEXT", "ANS", "CLUE1", "CLUE2", "CLUE3", "W3W LOC", "WRONG MESSAGE"
             ];
@@ -302,7 +308,6 @@
                 [8, "N/A", "N/A", "N/A", "", "", "", "", "", ""]
             ];
             
-            // Format Route sheets with empty row padding matching your uploaded format
             const route1Data = [
                 ["", "", "", "", "", "", "", "", "", "", ""],
                 ["", "Route Name", "", "", "", "", "", "", "", "", ""],
@@ -316,7 +321,6 @@
             const wsRoute2 = XLSX.utils.aoa_to_sheet(route1Data);
             XLSX.utils.book_append_sheet(wb, wsRoute2, "Route2");
 
-            // Trigger browser download of the spreadsheet
             XLSX.writeFile(wb, "ScoutGamesTemplate.xlsx");
         }
 
@@ -327,12 +331,15 @@
         function renderUserRoot() {
             document.getElementById('app').innerHTML = `
                 <div class="flex items-center justify-center min-h-screen">
-                    <p class="text-slate-600">Please navigate to <a href="/host" class="text-emerald-600 underline font-semibold">/host</a> for the Game Host Dashboard.</p>
+                    <div class="text-center">
+                        <h2 class="text-xl font-bold text-slate-800">Scout Games Night Portal</h2>
+                        <p class="text-slate-600 mt-2">Please navigate to <a href="/host" class="text-emerald-600 underline font-semibold">/host</a> (or add <code class="bg-slate-200 px-1 py-0.5 rounded">#host</code> to the URL) for the Game Host Dashboard.</p>
+                    </div>
                 </div>
             `;
         }
 
-        // Run initialization
+        // Run router initialization on page load
         initRouter();
     </script>
 </body>
